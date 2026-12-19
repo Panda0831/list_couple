@@ -57,7 +57,7 @@
       <div class="topbar-actions">
         <button class="btn btn-quiet btn-install" id="installBtn" type="button" hidden>
           <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
-          <span>Installer l’app</span>
+          <span>Installer</span>
         </button>
         <button class="icon-btn" id="settingsBtn" type="button" aria-label="Ouvrir les réglages" title="Réglages">
           <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg>
@@ -85,7 +85,7 @@
             </div>
           </div>
           <div class="progress-ring" role="img" id="progressRing" aria-label="0 envie vécue sur 0">
-            <svg viewBox="0 0 124 124" aria-hidden="true">
+            <svg class="ring-svg" viewBox="0 0 124 124" aria-hidden="true">
               <circle class="ring-track" cx="62" cy="62" r="51" pathLength="100"></circle>
               <circle class="ring-fill" id="ringFill" cx="62" cy="62" r="51" pathLength="100"></circle>
             </svg>
@@ -190,7 +190,7 @@
           <button class="filter-chip" type="button" data-owner-filter="b" aria-pressed="false" data-owner-filter-label="b">Ma copine</button>
         </div>
 
-        <div id="listContent" class="list-content" aria-live="polite"></div>
+        <div id="listContent" class="list-content"></div>
       </section>
     </main>
 
