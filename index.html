@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>P’tits Pas — nos envies à deux</title>
+  <meta name="description" content="P’tits Pas, le carnet à deux pour noter vos envies, les vivre et garder les souvenirs. Une petite PWA qui marche même hors-ligne.">
+  <meta name="theme-color" content="#FBF4E8">
+  <meta name="color-scheme" content="light">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="./assets/icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="P’tits Pas">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="preload" href="./assets/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/fonts/fraunces-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/fonts/dmsans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#ajouter">Aller à l’ajout d’une envie</a>
+
+  <!-- Petite banque d’icônes, dessinée à la main pour rester hors-ligne -->
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-10-9.2C.2 8.6 2.3 4.8 6 4.3c2.2-.3 4.3.8 6 2.9 1.7-2.1 3.8-3.2 6-2.9 3.7.5 5.8 4.3 4 7.5-2.5 4.6-10 9.2-10 9.2Z" fill="currentColor"/></symbol>
+    <symbol id="i-heart-line" viewBox="0 0 24 24"><path d="M12 20.5S4.8 16.2 2.6 11.9C.8 8.4 2.8 4.8 6.3 4.3c2.1-.3 4.1.8 5.7 2.8 1.6-2 3.6-3.1 5.7-2.8 3.5.5 5.5 4.1 3.7 7.6-2.2 4.3-9.4 8.6-9.4 8.6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.8 4.6 4.6L19.5 6.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h8.2M17 7h3M4 17h3M11.8 17H20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="14.6" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="9.4" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="1.9"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l.8 12.5h9.4L17.5 7M10 11v5M14 11v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-4L16.3 4.7a2.1 2.1 0 0 1 3 3L8 19l-4 1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="m14.5 6.5 3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 2c.7 5.6 4.4 9.3 10 10-5.6.7-9.3 4.4-10 10-.7-5.6-4.4-9.3-10-10 5.6-.7 9.3-4.4 10-10Z" fill="currentColor"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-cup" viewBox="0 0 24 24"><path d="M4 9h12v6.5A4.5 4.5 0 0 1 11.5 20h-3A4.5 4.5 0 0 1 4 15.5V9ZM16 10.5h1.8a2.7 2.7 0 0 1 0 5.4H16M7.5 3.5c-.8.9-.8 1.7 0 2.6M11 3.5c-.8.9-.8 1.7 0 2.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plane" viewBox="0 0 24 24"><path d="M21.5 2.5 2.8 9.9l6.3 2.6 2.6 6.3 9.8-16.3ZM9.1 12.5l6-4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><path d="M4 10h16v10H4V10ZM3 6.8h18V10H3V6.8ZM12 6.8V20M12 6.8c-1.5-3.8-5.6-3.8-5.6-1.5 0 1.5 2.5 1.5 5.6 1.5Zm0 0c1.5-3.8 5.6-3.8 5.6-1.5 0 1.5-2.5 1.5-5.6 1.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m0 0-5.5-5.5M19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <div class="page">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="P’tits Pas, retour en haut">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40"><path d="M20 34C11 27.5 5.8 21.7 6.2 15.8 6.5 10.5 12.3 7.9 16.6 11.6L20 14.6l3.4-3c4.3-3.7 10.1-1.1 10.4 4.2.4 5.9-4.8 11.7-13.8 18.2Z" fill="currentColor"/></svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">P’tits Pas</span>
+          <span class="brand-sub">à deux</span>
+        </span>
+      </a>
+      <div class="topbar-actions">
+        <button class="btn btn-quiet btn-install" id="installBtn" type="button" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+          <span>Installer l’app</span>
+        </button>
+        <button class="icon-btn" id="settingsBtn" type="button" aria-label="Ouvrir les réglages" title="Réglages">
+          <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="heroTitle">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-heart" aria-hidden="true"><svg class="icon"><use href="#i-heart"></use></svg></span> Notre carnet à deux</p>
+          <h1 id="heroTitle">Nos envies,<br><span class="hero-em"><em>un petit pas</em><svg class="scribble" viewBox="0 0 280 18" preserveAspectRatio="none" aria-hidden="true"><path d="M5 11C48 3 84 15 128 8s94-4 147 3" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg></span><br>à la fois.</h1>
+          <p class="hero-sub">Les choses qu’on veut vivre à deux. On les note ici, on les coche là, et on s’en souvient pour toujours.</p>
+        </div>
+
+        <aside class="progress-card" aria-label="Notre progression">
+          <span class="tape tape-progress" aria-hidden="true"></span>
+          <div class="progress-copy">
+            <p class="hand progress-kicker">Notre chemin</p>
+            <h2 class="progress-title" id="progressTitle">La première page est à écrire.</h2>
+            <p class="progress-msg" id="progressMsg">Ajoutez une envie, puis cochez-la quand elle devient un souvenir.</p>
+            <div class="progress-people">
+              <span class="avatar-stack" id="progressAvatars" aria-hidden="true"></span>
+              <span class="progress-names" id="progressNames">Moi &amp; Ma copine</span>
+            </div>
+          </div>
+          <div class="progress-ring" role="img" id="progressRing" aria-label="0 envie vécue sur 0">
+            <svg viewBox="0 0 124 124" aria-hidden="true">
+              <circle class="ring-track" cx="62" cy="62" r="51" pathLength="100"></circle>
+              <circle class="ring-fill" id="ringFill" cx="62" cy="62" r="51" pathLength="100"></circle>
+            </svg>
+            <div class="ring-center">
+              <svg class="ring-heart icon" aria-hidden="true"><use href="#i-heart"></use></svg>
+              <span class="ring-value" id="ringValue">0%</span>
+            </div>
+          </div>
+          <span class="progress-spark progress-spark--one" aria-hidden="true"><svg class="icon"><use href="#i-sparkle"></use></svg></span>
+          <span class="progress-spark progress-spark--two" aria-hidden="true"><svg class="icon"><use href="#i-sparkle"></use></svg></span>
+        </aside>
+      </section>
+
+      <section class="composer" id="ajouter" aria-labelledby="composerTitle">
+        <div class="composer-card">
+          <span class="tape tape-composer" aria-hidden="true"></span>
+          <div class="composer-head">
+            <p class="hand composer-kicker">Nouvelle envie</p>
+            <h2 id="composerTitle">On ajoute quoi à notre liste&nbsp;?</h2>
+          </div>
+
+          <form id="goalForm" novalidate>
+            <div class="input-row">
+              <label class="sr-only" for="goalTitle">Ton envie</label>
+              <div class="input-wrap">
+                <svg class="input-sparkle icon" aria-hidden="true"><use href="#i-sparkle"></use></svg>
+                <input id="goalTitle" name="title" type="text" maxlength="90" autocomplete="off" enterkeyhint="done" placeholder="Ex. Un pique-nique au coucher du soleil" aria-describedby="titleError titleHint" required>
+              </div>
+              <button class="btn btn-primary" type="submit">
+                <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+                <span>Ajouter à la liste</span>
+              </button>
+            </div>
+            <div class="form-meta">
+              <p class="form-error" id="titleError" role="alert" hidden>Écris une petite envie avant de l’ajouter.</p>
+              <p class="form-hint" id="titleHint"><span id="charCount">0</span>/90</p>
+            </div>
+
+            <div class="form-options">
+              <fieldset class="option-group">
+                <legend>Pour qui&nbsp;?</legend>
+                <div class="chip-row" id="ownerPicker">
+                  <label class="pick pick-owner" style="--chip-soft:#F4EBDD;--chip-ink:#3B2E27">
+                    <input type="radio" name="owner" value="nous" checked>
+                    <span class="pick-face"><span class="pick-dot pick-dot--nous" data-initial="nous" aria-hidden="true"></span><span data-owner-label="nous">Nous deux</span></span>
+                  </label>
+                  <label class="pick pick-owner" style="--chip-soft:#FFE2DA;--chip-ink:#8E2F24">
+                    <input type="radio" name="owner" value="a">
+                    <span class="pick-face"><span class="pick-dot pick-dot--a" data-initial="a" aria-hidden="true"></span><span data-owner-label="a">Moi</span></span>
+                  </label>
+                  <label class="pick pick-owner" style="--chip-soft:#E4EEDD;--chip-ink:#35573F">
+                    <input type="radio" name="owner" value="b">
+                    <span class="pick-face"><span class="pick-dot pick-dot--b" data-initial="b" aria-hidden="true"></span><span data-owner-label="b">Ma copine</span></span>
+                  </label>
+                </div>
+              </fieldset>
+
+              <fieldset class="option-group">
+                <legend>C’est plutôt…</legend>
+                <div class="chip-row" id="categoryPicker">
+                  <label class="pick" style="--chip-soft:#FFE2DA;--chip-ink:#8E2F24">
+                    <input type="radio" name="category" value="sortie" checked>
+                    <span class="pick-face"><svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg>Sortie</span>
+                  </label>
+                  <label class="pick" style="--chip-soft:#FFF0C9;--chip-ink:#7C5510">
+                    <input type="radio" name="category" value="cocooning">
+                    <span class="pick-face"><svg class="icon" aria-hidden="true"><use href="#i-cup"></use></svg>Cocooning</span>
+                  </label>
+                  <label class="pick" style="--chip-soft:#E1EFE0;--chip-ink:#35573F">
+                    <input type="radio" name="category" value="voyage">
+                    <span class="pick-face"><svg class="icon" aria-hidden="true"><use href="#i-plane"></use></svg>Voyage</span>
+                  </label>
+                  <label class="pick" style="--chip-soft:#F0E4F7;--chip-ink:#673D7C">
+                    <input type="radio" name="category" value="surprise">
+                    <span class="pick-face"><svg class="icon" aria-hidden="true"><use href="#i-gift"></use></svg>Surprise</span>
+                  </label>
+                </div>
+              </fieldset>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section class="list-section" aria-labelledby="listTitle">
+        <div class="list-head">
+          <div class="list-title-wrap">
+            <p class="hand list-kicker">Notre liste</p>
+            <h2 id="listTitle">Nos petites envies</h2>
+          </div>
+          <div class="status-tabs" role="group" aria-label="Trier par statut">
+            <button class="tab is-active" type="button" data-status="all" aria-pressed="true">Toutes <span class="tab-count" id="countAll">0</span></button>
+            <button class="tab" type="button" data-status="active" aria-pressed="false">À vivre <span class="tab-count" id="countActive">0</span></button>
+            <button class="tab" type="button" data-status="done" aria-pressed="false">Vécues <span class="tab-count" id="countDone">0</span></button>
+          </div>
+        </div>
+
+        <div class="owner-filter" role="group" aria-label="Filtrer par personne">
+          <span class="owner-filter-label">Pour qui&nbsp;?</span>
+          <button class="filter-chip is-active" type="button" data-owner-filter="all" aria-pressed="true">Tout le monde</button>
+          <button class="filter-chip" type="button" data-owner-filter="nous" aria-pressed="false">Nous deux</button>
+          <button class="filter-chip" type="button" data-owner-filter="a" aria-pressed="false" data-owner-filter-label="a">Moi</button>
+          <button class="filter-chip" type="button" data-owner-filter="b" aria-pressed="false" data-owner-filter-label="b">Ma copine</button>
+        </div>
+
+        <div id="listContent" class="list-content" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p class="hand footer-love">Fait avec le cœur, pour nos petits pas.</p>
+      <p class="offline-note" id="offlineNote">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="offlineText">Disponible même sans connexion</span>
+      </p>
+    </footer>
+  </div>
+
+  <!-- Dialogue : modifier une envie -->
+  <dialog class="modal" id="editDialog" aria-labelledby="editTitle">
+    <form class="modal-card" id="editForm" method="dialog" novalidate>
+      <div class="modal-head">
+        <div>
+          <p class="hand modal-kicker">Un petit changement</p>
+          <h2 id="editTitle">Modifier l’envie</h2>
+        </div>
+        <button class="icon-btn icon-btn--small" type="button" data-close-dialog aria-label="Fermer">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+
+      <input type="hidden" name="id" id="editId">
+
+      <label class="field-label" for="editGoalTitle">L’envie</label>
+      <input class="text-input" id="editGoalTitle" name="title" type="text" maxlength="90" autocomplete="off" required>
+      <p class="form-error" id="editError" role="alert" hidden>Il faut un petit titre pour continuer.</p>
+
+      <fieldset class="option-group modal-group">
+        <legend>Pour qui&nbsp;?</legend>
+        <div class="chip-row" id="editOwnerPicker">
+          <label class="pick pick-owner" style="--chip-soft:#F4EBDD;--chip-ink:#3B2E27">
+            <input type="radio" name="owner" value="nous">
+            <span class="pick-face"><span class="pick-dot pick-dot--nous" data-initial="nous" aria-hidden="true"></span><span data-owner-label="nous">Nous deux</span></span>
+          </label>
+          <label class="pick pick-owner" style="--chip-soft:#FFE2DA;--chip-ink:#8E2F24">
+            <input type="radio" name="owner" value="a">
+            <span class="pick-face"><span class="pick-dot pick-dot--a" data-initial="a" aria-hidden="true"></span><span data-owner-label="a">Moi</span></span>
+          </label>
+          <label class="pick pick-owner" style="--chip-soft:#E4EEDD;--chip-ink:#35573F">
+            <input type="radio" name="owner" value="b">
+            <span class="pick-face"><span class="pick-dot pick-dot--b" data-initial="b" aria-hidden="true"></span><span data-owner-label="b">Ma copine</span></span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="option-group modal-group">
+        <legend>C’est plutôt…</legend>
+        <div class="chip-row" id="editCategoryPicker">
+          <label class="pick" style="--chip-soft:#FFE2DA;--chip-ink:#8E2F24">
+            <input type="radio" name="category" value="sortie">
+            <span class="pick-face"><svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg>Sortie</span>
+          </label>
+          <label class="pick" style="--chip-soft:#FFF0C9;--chip-ink:#7C5510">
+            <input type="radio" name="category" value="cocooning">
+            <span class="pick-face"><svg class="icon" aria-hidden="true"><use href="#i-cup"></use></svg>Cocooning</span>
+          </label>
+          <label class="pick" style="--chip-soft:#E1EFE0;--chip-ink:#35573F">
+            <input type="radio" name="category" value="voyage">
+            <span class="pick-face"><svg class="icon" aria-hidden="true"><use href="#i-plane"></use></svg>Voyage</span>
+          </label>
+          <label class="pick" style="--chip-soft:#F0E4F7;--chip-ink:#673D7C">
+            <input type="radio" name="category" value="surprise">
+            <span class="pick-face"><svg class="icon" aria-hidden="true"><use href="#i-gift"></use></svg>Surprise</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="modal-actions">
+        <button class="btn btn-quiet" type="button" data-close-dialog>Annuler</button>
+        <button class="btn btn-primary" type="submit">
+          <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+          <span>Enregistrer</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialogue : prénoms -->
+  <dialog class="modal" id="settingsDialog" aria-labelledby="settingsTitle">
+    <form class="modal-card" id="settingsForm" method="dialog" novalidate>
+      <div class="modal-head">
+        <div>
+          <p class="hand modal-kicker">Un peu de nous</p>
+          <h2 id="settingsTitle">Nos prénoms</h2>
+        </div>
+        <button class="icon-btn icon-btn--small" type="button" data-close-dialog aria-label="Fermer">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+      <p class="modal-text">Ils s’affichent sur vos envies et vos avatars. Tout reste sur cet appareil.</p>
+
+      <label class="field-label" for="nameA">Ton prénom</label>
+      <input class="text-input" id="nameA" name="nameA" type="text" maxlength="18" autocomplete="given-name" placeholder="Moi" required>
+      <p class="form-error" id="nameAError" role="alert" hidden>Indique un prénom.</p>
+
+      <label class="field-label" for="nameB">Son prénom</label>
+      <input class="text-input" id="nameB" name="nameB" type="text" maxlength="18" autocomplete="off" placeholder="Ma copine" required>
+      <p class="form-error" id="nameBError" role="alert" hidden>Indique un prénom.</p>
+
+      <div class="modal-actions">
+        <button class="btn btn-quiet" type="button" data-close-dialog>Annuler</button>
+        <button class="btn btn-primary" type="submit">
+          <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+          <span>Enregistrer</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialogue : installer sur l’écran d’accueil -->
+  <dialog class="modal" id="installDialog" aria-labelledby="installTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <p class="hand modal-kicker">Toujours à portée de main</p>
+          <h2 id="installTitle">Installer P’tits Pas</h2>
+        </div>
+        <button class="icon-btn icon-btn--small" type="button" data-close-dialog aria-label="Fermer">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+      <p class="modal-text">L’app s’ouvrira comme une vraie application, en plein écran, et marchera sans connexion.</p>
+      <ol class="install-steps" id="installSteps">
+        <li><span class="step-num">1</span><span id="installStep1">Ouvre le menu de ton navigateur.</span></li>
+        <li><span class="step-num">2</span><span id="installStep2">Choisis « Installer l’application » ou « Ajouter à l’écran d’accueil ».</span></li>
+        <li><span class="step-num">3</span><span>Confirme : P’tits Pas rejoint ton écran d’accueil.</span></li>
+      </ol>
+      <p class="install-tip" id="installTip">Sur ordinateur, l’icône d’installation apparaît aussi à droite de la barre d’adresse.</p>
+      <div class="modal-actions">
+        <button class="btn btn-primary btn-wide" type="button" data-close-dialog>Compris</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Toast + annonce pour les lecteurs d’écran -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span class="toast-text" id="toastText"></span>
+    <button class="toast-action" id="toastAction" type="button" hidden>Annuler</button>
+  </div>
+  <div class="sr-only" id="liveRegion" aria-live="polite" aria-atomic="true"></div>
+
+  <noscript>
+    <div class="noscript">P’tits Pas a besoin de JavaScript pour garder vos envies. Active-le puis recharge la page.</div>
+  </noscript>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
