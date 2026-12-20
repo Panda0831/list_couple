@@ -1588,6 +1588,49 @@ button {
 .modal-group {
   margin-top: 18px;
 }
+.sync-group {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1.5px dashed var(--line);
+}
+.sync-intro {
+  margin: 0 0 12px;
+  font-size: 0.86rem;
+}
+.sync-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.sync-code {
+  flex: 1 1 150px;
+  min-width: 130px;
+  font-family: var(--font-hand);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.sync-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.sync-status {
+  margin: 12px 0 0;
+  color: var(--ink-faint);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.sync-status.is-on {
+  color: var(--sage-ink, #35573F);
+  font-weight: 700;
+}
+.sync-status.is-error {
+  color: #B42318;
+  font-weight: 700;
+}
 .modal-actions {
   display: flex;
   justify-content: flex-end;

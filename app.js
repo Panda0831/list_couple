@@ -5,11 +5,15 @@
   "use strict";
 
   const STORAGE_KEY = "petits-pas:v1";
+  const SYNC_CODE_KEY = "petits-pas:sync-code";
   const DEFAULT_NAMES = Object.freeze({ a: "Moi", b: "Ma copine" });
   const OWNER_KEYS = ["nous", "a", "b"];
   const CATEGORY_KEYS = ["sortie", "cocooning", "voyage", "surprise"];
   const MAX_TITLE = 90;
   const MAX_NAME = 18;
+  const SYNC_CODE_LENGTH = 6;
+  const SYNC_POLL_MS = 12000;
+  const SYNC_DEBOUNCE_MS = 700;
 
   const CATEGORIES = {
     sortie: { label: "Sortie", icon: "i-sun", color: "#E8563F", soft: "#FFE2DA", ink: "#8E2F24" },
@@ -99,7 +103,15 @@
     toast: $("#toast"),
     toastText: $("#toastText"),
     toastAction: $("#toastAction"),
-    liveRegion: $("#liveRegion")
+    liveRegion: $("#liveRegion"),
+    syncCodeInput: $("#syncCode"),
+    syncCodeError: $("#syncCodeError"),
+    syncEnableBtn: $("#syncEnableBtn"),
+    syncDisableBtn: $("#syncDisableBtn"),
+    syncNowBtn: $("#syncNowBtn"),
+    syncGenerateBtn: $("#syncGenerateBtn"),
+    syncCopyBtn: $("#syncCopyBtn"),
+    syncStatus: $("#syncStatus")
   };
 
   // ---------- État ----------
@@ -111,9 +123,14 @@
   let lastDeleted = null;
   let toastTimer = null;
   let deferredPrompt = null;
+  let syncCode = loadSyncCode();
+  let syncTimer = null;
+  let syncDebounceTimer = null;
+  let syncInFlight = false;
+  let syncQueued = false;
 
   function defaultState() {
-    return { names: { ...DEFAULT_NAMES }, items: [] };
+    return { names: { ...DEFAULT_NAMES }, namesUpdatedAt: 0, items: [], deletions: [], updatedAt: 0 };
   }
 
   function sanitizeName(value, fallback) {
@@ -134,7 +151,8 @@
       category: CATEGORY_KEYS.includes(raw.category) ? raw.category : "sortie",
       done: raw.done === true,
       createdAt: Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
-      doneAt: raw.done === true && Number.isFinite(raw.doneAt) ? raw.doneAt : null
+      doneAt: raw.done === true && Number.isFinite(raw.doneAt) ? raw.doneAt : null,
+      updatedAt: Number.isFinite(raw.updatedAt) ? raw.updatedAt : (Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now())
     };
   }
 
@@ -150,9 +168,25 @@
       if (Array.isArray(parsed.items)) {
         fresh.items = parsed.items.map(sanitizeItem).filter(Boolean);
       }
+      if (Array.isArray(parsed.deletions)) {
+        const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+        fresh.deletions = parsed.deletions
+          .filter((entry) => entry && typeof entry.id === "string" && entry.id && Number.isFinite(entry.at) && entry.at > cutoff)
+          .map((entry) => ({ id: entry.id, at: entry.at }));
+      }
+      fresh.namesUpdatedAt = Number.isFinite(parsed.namesUpdatedAt) ? parsed.namesUpdatedAt : 0;
       return fresh;
     } catch (error) {
       return defaultState();
+    }
+  }
+
+  function loadSyncCode() {
+    try {
+      const raw = localStorage.getItem(SYNC_CODE_KEY);
+      return normalizeSyncCode(raw || "");
+    } catch (error) {
+      return "";
     }
   }
 
@@ -162,6 +196,33 @@
     } catch (error) {
       showToast("Impossible d’enregistrer sur cet appareil. Vos changements restent pour cette visite.");
     }
+    if (syncCode) scheduleSync();
+  }
+
+  function saveSyncCode(code) {
+    try {
+      if (code) localStorage.setItem(SYNC_CODE_KEY, code);
+      else localStorage.removeItem(SYNC_CODE_KEY);
+    } catch (error) {
+      // Stockage indisponible : la synchro restera active pour cette visite.
+    }
+    syncCode = code;
+    updateSyncUI();
+  }
+
+  function normalizeSyncCode(value) {
+    return String(value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, SYNC_CODE_LENGTH);
+  }
+
+  function makeSyncCode() {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const bytes = new Uint8Array(SYNC_CODE_LENGTH);
+    if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+      window.crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("");
   }
 
   function makeId() {
@@ -533,7 +594,8 @@
       category: safeCategory,
       done: false,
       createdAt: Date.now(),
-      doneAt: null
+      doneAt: null,
+      updatedAt: Date.now()
     };
 
     state.items.push(item);
@@ -557,6 +619,7 @@
 
     item.done = !item.done;
     item.doneAt = item.done ? Date.now() : null;
+    item.updatedAt = Date.now();
     clearPopFlags();
     if (item.done) justDoneId = item.id;
 
@@ -584,6 +647,7 @@
     if (index === -1) return;
 
     const [removed] = state.items.splice(index, 1);
+    markDeleted(removed);
     clearPopFlags();
     saveState();
     renderAll();
@@ -596,6 +660,7 @@
         const restore = lastDeleted || { item: removed, index };
         const position = Math.max(0, Math.min(restore.index, state.items.length));
         state.items.splice(position, 0, restore.item);
+        unmarkDeleted(restore.item.id);
         clearPopFlags();
         saveState();
         renderAll();
@@ -691,6 +756,7 @@
     item.title = title;
     item.owner = newOwner;
     item.category = newCategory;
+    item.updatedAt = Date.now();
 
     if (filters.owner !== "all" && filters.owner !== newOwner) {
       filters.owner = "all";
@@ -714,6 +780,8 @@
     els.nameB.removeAttribute("aria-invalid");
     els.nameAError.hidden = true;
     els.nameBError.hidden = true;
+    clearSyncError();
+    updateSyncUI();
     els.settingsDialog.showModal();
     window.setTimeout(() => {
       els.nameA.focus();
@@ -740,6 +808,7 @@
 
     state.names.a = nameA;
     state.names.b = nameB;
+    state.namesUpdatedAt = Date.now();
     saveState();
     els.settingsDialog.close();
     renderAll();
@@ -794,6 +863,220 @@
       return;
     }
     openInstallHelp();
+  }
+
+  // ---------- Synchronisation (Cloudflare KV) ----------
+
+  function syncURL() {
+    const base = new URL("./api/sync/", window.location.href);
+    return new URL(encodeURIComponent(syncCode), base).href;
+  }
+
+  function syncPayload() {
+    return {
+      names: { ...state.names },
+      namesUpdatedAt: state.namesUpdatedAt || 0,
+      items: state.items.map((item) => ({ ...item })),
+      deletions: (state.deletions || []).map((entry) => ({ ...entry })),
+      updatedAt: Date.now()
+    };
+  }
+
+  function mergeSyncState(remote) {
+    if (!remote || typeof remote !== "object") return;
+    const now = Date.now();
+    const byId = new Map();
+
+    (remote.items || []).forEach((raw) => {
+      const item = sanitizeItem(raw);
+      if (item) byId.set(item.id, item);
+    });
+    state.items.forEach((item) => {
+      const incoming = byId.get(item.id);
+      if (!incoming || item.updatedAt > incoming.updatedAt ||
+          (item.updatedAt === incoming.updatedAt && JSON.stringify(item) > JSON.stringify(incoming))) {
+        byId.set(item.id, item);
+      }
+    });
+
+    const deletions = new Map();
+    [remote.deletions || [], state.deletions || []].forEach((list) => {
+      list.forEach((entry) => {
+        if (!entry || typeof entry.id !== "string" || !Number.isFinite(entry.at)) return;
+        const existing = deletions.get(entry.id);
+        if (!existing || entry.at > existing.at) deletions.set(entry.id, { id: entry.id, at: entry.at });
+      });
+    });
+    const cutoff = now - 30 * 24 * 60 * 60 * 1000;
+
+    state.items = Array.from(byId.values()).filter((item) => {
+      const deleted = deletions.get(item.id);
+      return !deleted || item.updatedAt > deleted.at;
+    });
+    state.deletions = Array.from(deletions.values()).filter((entry) => entry.at > cutoff);
+
+    const remoteNamesAt = Number.isFinite(remote.namesUpdatedAt) ? remote.namesUpdatedAt : 0;
+    const localNamesAt = Number.isFinite(state.namesUpdatedAt) ? state.namesUpdatedAt : 0;
+    if (remoteNamesAt > localNamesAt && remote.names && typeof remote.names === "object") {
+      state.names.a = sanitizeName(remote.names.a, DEFAULT_NAMES.a);
+      state.names.b = sanitizeName(remote.names.b, DEFAULT_NAMES.b);
+      state.namesUpdatedAt = remoteNamesAt;
+    }
+
+    state.updatedAt = now;
+  }
+
+  function setSyncStatus(text, kind = "") {
+    if (!els.syncStatus) return;
+    els.syncStatus.textContent = text;
+    els.syncStatus.classList.toggle("is-on", kind === "on");
+    els.syncStatus.classList.toggle("is-error", kind === "error");
+  }
+
+  function updateSyncUI() {
+    const active = Boolean(syncCode);
+    if (els.syncCodeInput) els.syncCodeInput.value = syncCode;
+    if (els.syncEnableBtn) els.syncEnableBtn.hidden = active;
+    if (els.syncDisableBtn) els.syncDisableBtn.hidden = !active;
+    if (els.syncNowBtn) els.syncNowBtn.hidden = !active;
+    if (els.syncCopyBtn) els.syncCopyBtn.hidden = !active;
+    if (els.syncGenerateBtn) els.syncGenerateBtn.hidden = active;
+
+    if (!active) setSyncStatus("Synchro désactivée — liste sur cet appareil");
+    else if (syncInFlight || syncQueued) setSyncStatus(`Synchro ${syncCode} · en cours…`, "on");
+    else setSyncStatus(`Synchro ${syncCode} · à jour`, "on");
+  }
+
+  function markDeleted(item) {
+    if (!item) return;
+    state.deletions = (state.deletions || []).filter((entry) => entry.id !== item.id);
+    state.deletions.push({ id: item.id, at: Date.now() });
+  }
+
+  function unmarkDeleted(id) {
+    state.deletions = (state.deletions || []).filter((entry) => entry.id !== id);
+  }
+
+  function scheduleSync() {
+    if (!syncCode) return;
+    syncQueued = true;
+    updateSyncUI();
+    window.clearTimeout(syncDebounceTimer);
+    syncDebounceTimer = window.setTimeout(() => {
+      syncDebounceTimer = null;
+      syncNow();
+    }, SYNC_DEBOUNCE_MS);
+  }
+
+  async function syncNow({ silent = false } = {}) {
+    if (!syncCode || syncInFlight) return;
+    if (navigator.onLine === false) {
+      if (!silent) showToast("Hors-ligne : la synchro reprendra dès que tu seras connecté·e.");
+      return;
+    }
+
+    window.clearTimeout(syncDebounceTimer);
+    syncDebounceTimer = null;
+    syncInFlight = true;
+    updateSyncUI();
+
+    try {
+      const response = await fetch(syncURL(), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state: syncPayload() }),
+        cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) throw new Error(data.error || `HTTP ${response.status}`);
+
+      let namesChanged = false;
+      const oldA = state.names.a;
+      const oldB = state.names.b;
+      mergeSyncState(data.state);
+      namesChanged = oldA !== state.names.a || oldB !== state.names.b;
+      saveLocalOnly();
+      renderAll();
+      syncQueued = false;
+      updateSyncUI();
+      if (!silent) showToast("Liste synchronisée.");
+      if (namesChanged) announce("Les prénoms ont été mis à jour par la synchronisation.");
+    } catch (error) {
+      syncQueued = false;
+      updateSyncUI();
+      console.warn("P’tits Pas : synchro impossible.", error);
+      if (!silent) {
+        const message = String(error && error.message || "");
+        showToast(message.includes("pas configurée")
+          ? "Synchro non configurée sur le déploiement (KV manquant)."
+          : "Synchro impossible pour le moment. La liste locale est conservée.");
+      }
+    } finally {
+      syncInFlight = false;
+      updateSyncUI();
+    }
+  }
+
+  function saveLocalOnly() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (error) {
+      // Rien de plus à faire ici.
+    }
+  }
+
+  function startSyncLoop() {
+    window.clearInterval(syncTimer);
+    if (!syncCode) return;
+    syncTimer = window.setInterval(() => syncNow({ silent: true }), SYNC_POLL_MS);
+  }
+
+  function stopSyncLoop() {
+    window.clearInterval(syncTimer);
+    syncTimer = null;
+  }
+
+  function clearSyncError() {
+    if (els.syncCodeError) els.syncCodeError.hidden = true;
+    if (els.syncCodeInput) els.syncCodeInput.removeAttribute("aria-invalid");
+  }
+
+  function enableSync() {
+    const code = normalizeSyncCode(els.syncCodeInput.value);
+    els.syncCodeInput.value = code;
+    if (code.length !== SYNC_CODE_LENGTH) {
+      if (els.syncCodeError) els.syncCodeError.hidden = false;
+      els.syncCodeInput.setAttribute("aria-invalid", "true");
+      els.syncCodeInput.focus();
+      return;
+    }
+    clearSyncError();
+    saveSyncCode(code);
+    startSyncLoop();
+    syncNow();
+    const dialog = els.settingsDialog;
+    if (dialog && dialog.open) dialog.close();
+    announce(`Synchronisation activée avec le code ${code}.`);
+  }
+
+  function disableSync() {
+    window.clearTimeout(syncDebounceTimer);
+    syncDebounceTimer = null;
+    stopSyncLoop();
+    saveSyncCode("");
+    clearSyncError();
+    showToast("Synchro désactivée. Vos envies restent sur cet appareil.");
+    announce("Synchronisation désactivée.");
+  }
+
+  async function copySyncCode() {
+    if (!syncCode) return;
+    try {
+      await navigator.clipboard.writeText(syncCode);
+      showToast(`Code ${syncCode} copié.`);
+    } catch (error) {
+      showToast(`Votre code : ${syncCode}`);
+    }
   }
 
   // ---------- État réseau ----------
@@ -951,6 +1234,35 @@
       event.preventDefault();
       submitSettings();
     });
+
+    // Synchro
+    if (els.syncEnableBtn) els.syncEnableBtn.addEventListener("click", enableSync);
+    if (els.syncDisableBtn) els.syncDisableBtn.addEventListener("click", disableSync);
+    if (els.syncNowBtn) els.syncNowBtn.addEventListener("click", () => syncNow());
+    if (els.syncGenerateBtn) {
+      els.syncGenerateBtn.addEventListener("click", () => {
+        els.syncCodeInput.value = makeSyncCode();
+        clearSyncError();
+        els.syncCodeInput.focus();
+      });
+    }
+    if (els.syncCopyBtn) els.syncCopyBtn.addEventListener("click", copySyncCode);
+    if (els.syncCodeInput) {
+      els.syncCodeInput.addEventListener("input", () => {
+        const cursor = els.syncCodeInput.selectionStart;
+        const clean = normalizeSyncCode(els.syncCodeInput.value);
+        els.syncCodeInput.value = clean;
+        if (cursor !== null) els.syncCodeInput.setSelectionRange(cursor, cursor);
+        if (clean.length === SYNC_CODE_LENGTH) clearSyncError();
+      });
+    }
+    window.addEventListener("online", () => {
+      updateNetworkStatus();
+      if (syncCode) syncNow({ silent: true });
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && syncCode) syncNow({ silent: true });
+    });
     [
       [els.nameA, els.nameAError],
       [els.nameB, els.nameBError]
@@ -998,7 +1310,6 @@
     window.matchMedia("(display-mode: standalone)").addEventListener?.("change", updateInstallButton);
 
     // Réseau
-    window.addEventListener("online", updateNetworkStatus);
     window.addEventListener("offline", updateNetworkStatus);
 
     // Synchronisation douce entre deux onglets ouverts
@@ -1036,7 +1347,12 @@
     updateInstallButton();
     updateNetworkStatus();
     updateCharCounter();
+    updateSyncUI();
     renderAll();
+    if (syncCode) {
+      startSyncLoop();
+      syncNow({ silent: true });
+    }
     registerServiceWorker();
     focusShortcutTarget();
   }

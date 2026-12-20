@@ -284,7 +284,7 @@
           <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
         </button>
       </div>
-      <p class="modal-text">Ils s’affichent sur vos envies et vos avatars. Tout reste sur cet appareil.</p>
+      <p class="modal-text">Ils s’affichent sur vos envies et vos avatars. Avec la synchro, ils sont partagés avec l’autre appareil.</p>
 
       <label class="field-label" for="nameA">Ton prénom</label>
       <input class="text-input" id="nameA" name="nameA" type="text" maxlength="18" autocomplete="given-name" placeholder="Moi" required>
@@ -293,6 +293,23 @@
       <label class="field-label" for="nameB">Son prénom</label>
       <input class="text-input" id="nameB" name="nameB" type="text" maxlength="18" autocomplete="off" placeholder="Ma copine" required>
       <p class="form-error" id="nameBError" role="alert" hidden>Indique un prénom.</p>
+
+      <fieldset class="option-group sync-group">
+        <legend>Synchronisation à deux</legend>
+        <p class="modal-text sync-intro">Entre le même code des deux côtés pour partager la liste. 6 lettres ou chiffres, sans compte.</p>
+        <div class="sync-row">
+          <input class="text-input sync-code" id="syncCode" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123" aria-describedby="syncCodeError">
+          <button class="btn btn-quiet" id="syncGenerateBtn" type="button" title="Créer un code au hasard">Nouveau code</button>
+        </div>
+        <p class="form-error" id="syncCodeError" role="alert" hidden>Le code doit contenir 6 lettres ou chiffres.</p>
+        <div class="sync-actions">
+          <button class="btn btn-primary" id="syncEnableBtn" type="button">Activer la synchro</button>
+          <button class="btn btn-quiet" id="syncNowBtn" type="button" hidden>Synchroniser</button>
+          <button class="btn btn-quiet" id="syncCopyBtn" type="button" hidden>Copier le code</button>
+          <button class="btn btn-quiet" id="syncDisableBtn" type="button" hidden>Désactiver</button>
+        </div>
+        <p class="sync-status" id="syncStatus">Synchro désactivée — liste sur cet appareil</p>
+      </fieldset>
 
       <div class="modal-actions">
         <button class="btn btn-quiet" type="button" data-close-dialog>Annuler</button>

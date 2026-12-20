@@ -1,7 +1,7 @@
 /* P’tits Pas — service worker
    Garde l’app en cache pour qu’elle s’ouvre vite et marche sans connexion. */
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const CACHE_PREFIX = "petits-pas-";
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 const INDEX_URL = new URL("./index.html", self.location.href).href;
