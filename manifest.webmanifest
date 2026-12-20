@@ -1,0 +1,50 @@
+{
+  "id": "./",
+  "name": "P’tits Pas — nos envies à deux",
+  "short_name": "P’tits Pas",
+  "description": "Le carnet à deux pour noter vos envies, les vivre et garder les souvenirs. À installer sur votre écran d’accueil, même sans connexion.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#FBF4E8",
+  "theme_color": "#FBF4E8",
+  "categories": ["lifestyle", "productivity"],
+  "icons": [
+    {
+      "src": "./assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Ajouter une envie",
+      "short_name": "Ajouter",
+      "description": "Ouvrir directement le formulaire d’une nouvelle envie",
+      "url": "./?add=1",
+      "icons": [
+        {
+          "src": "./assets/icons/icon-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
