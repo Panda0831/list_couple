@@ -8,4 +8,4 @@ run_worker_first = ["/api/*"]
 
 [[kv_namespaces]]
 binding = "PETITS_PAS_SYNC"
-id = "REMPLACE_PAR_TON_ID_KV"
+id = "319d2ddba33344e5b560329ee0064c9e"
