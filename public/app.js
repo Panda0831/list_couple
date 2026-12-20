@@ -868,8 +868,8 @@
   // ---------- Synchronisation (Cloudflare KV) ----------
 
   function syncURL() {
-    const base = new URL("./api/sync/", window.location.href);
-    return new URL(encodeURIComponent(syncCode), base).href;
+    const base = new URL("/", window.location.href);
+    return new URL(`api/sync/${encodeURIComponent(syncCode)}`, base).href;
   }
 
   function syncPayload() {

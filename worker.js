@@ -1,7 +1,6 @@
-/* P’tits Pas — API de synchronisation (Cloudflare Pages Functions + KV)
-   Une "salle" est identifiée par un code simple, partagé entre deux appareils.
-   Les envies sont fusionnées par id avec un horodatage, les suppressions sont
-   gardées un moment pour éviter qu’une envie supprimée revienne. */
+/* P’tits Pas — Worker + assets statiques
+   Remplace l’ancienne Pages Function : sert l’app et l’API de synchro KV.
+   Le KV est lié sous le nom PETITS_PAS_SYNC dans wrangler.toml. */
 
 const KV_BINDING = "PETITS_PAS_SYNC";
 const CODE_RE = /^[A-Z0-9]{6}$/;
@@ -23,15 +22,11 @@ function cleanCode(raw) {
   return CODE_RE.test(code) ? code : null;
 }
 
-function finiteNumber(value, fallback) {
-  return Number.isFinite(value) ? value : fallback;
-}
-
 function sanitizeItem(raw, now) {
   if (!raw || typeof raw !== "object" || typeof raw.title !== "string") return null;
   const title = raw.title.trim().slice(0, 90);
   if (!title) return null;
-  const createdAt = finiteNumber(raw.createdAt, now);
+  const createdAt = Number.isFinite(raw.createdAt) ? raw.createdAt : now;
   return {
     id: typeof raw.id === "string" && raw.id ? raw.id.slice(0, 120) : `envie-${now}-${Math.random().toString(36).slice(2, 9)}`,
     title,
@@ -40,41 +35,36 @@ function sanitizeItem(raw, now) {
     done: raw.done === true,
     createdAt,
     doneAt: raw.done === true && Number.isFinite(raw.doneAt) ? raw.doneAt : null,
-    updatedAt: finiteNumber(raw.updatedAt, createdAt)
+    updatedAt: Number.isFinite(raw.updatedAt) ? raw.updatedAt : createdAt
   };
-}
-
-function sanitizeDeletion(raw) {
-  if (!raw || typeof raw !== "object" || typeof raw.id !== "string" || !raw.id) return null;
-  const at = Number.isFinite(raw.at) ? raw.at : null;
-  return at ? { id: raw.id.slice(0, 120), at } : null;
 }
 
 function sanitizeState(raw, now) {
   const source = raw && typeof raw === "object" ? raw : {};
   const names = source.names && typeof source.names === "object" ? source.names : {};
-  const cleanNames = {
-    a: typeof names.a === "string" && names.a.trim() ? names.a.trim().slice(0, 18) : "Moi",
-    b: typeof names.b === "string" && names.b.trim() ? names.b.trim().slice(0, 18) : "Ma copine"
-  };
   const items = Array.isArray(source.items)
     ? source.items.slice(0, MAX_ITEMS).map((item) => sanitizeItem(item, now)).filter(Boolean)
     : [];
   const deletions = Array.isArray(source.deletions)
-    ? source.deletions.slice(0, MAX_ITEMS).map(sanitizeDeletion).filter(Boolean)
+    ? source.deletions.slice(0, MAX_ITEMS)
+      .filter((entry) => entry && typeof entry.id === "string" && entry.id && Number.isFinite(entry.at))
+      .map((entry) => ({ id: entry.id.slice(0, 120), at: entry.at }))
     : [];
   return {
-    names: cleanNames,
-    namesUpdatedAt: finiteNumber(source.namesUpdatedAt, 0),
+    names: {
+      a: typeof names.a === "string" && names.a.trim() ? names.a.trim().slice(0, 18) : "Moi",
+      b: typeof names.b === "string" && names.b.trim() ? names.b.trim().slice(0, 18) : "Ma copine"
+    },
+    namesUpdatedAt: Number.isFinite(source.namesUpdatedAt) ? source.namesUpdatedAt : 0,
     items,
     deletions,
-    updatedAt: finiteNumber(source.updatedAt, now)
+    updatedAt: Number.isFinite(source.updatedAt) ? source.updatedAt : now
   };
 }
 
 function mergeStates(local, remote, now) {
   const items = new Map();
-  const addItems = (list) => {
+  [remote.items, local.items].forEach((list) => {
     list.forEach((item) => {
       const existing = items.get(item.id);
       if (!existing || item.updatedAt > existing.updatedAt ||
@@ -82,16 +72,13 @@ function mergeStates(local, remote, now) {
         items.set(item.id, item);
       }
     });
-  };
-  addItems(remote.items);
-  addItems(local.items);
+  });
 
   const deletions = new Map();
   [remote.deletions, local.deletions].forEach((list) => {
     list.forEach((entry) => {
-      if (!deletions.has(entry.id) || entry.at > deletions.get(entry.id).at) {
-        deletions.set(entry.id, entry);
-      }
+      const existing = deletions.get(entry.id);
+      if (!existing || entry.at > existing.at) deletions.set(entry.id, entry);
     });
   });
 
@@ -101,18 +88,18 @@ function mergeStates(local, remote, now) {
   });
 
   const names = remote.namesUpdatedAt > local.namesUpdatedAt ? remote.names : local.names;
-  const namesUpdatedAt = Math.max(remote.namesUpdatedAt, local.namesUpdatedAt);
-
   return sanitizeState({
     names,
-    namesUpdatedAt,
+    namesUpdatedAt: Math.max(remote.namesUpdatedAt, local.namesUpdatedAt),
     items: kept,
     deletions: Array.from(deletions.values()).filter((entry) => now - entry.at < KEEP_DELETIONS_MS),
     updatedAt: now
   }, now);
 }
 
-async function readState(kv, code, now) {
+async function readState(env, code, now) {
+  const kv = env[KV_BINDING];
+  if (!kv) return null;
   const raw = await kv.get(`room:${code}`, "text");
   if (!raw) return sanitizeState(null, now);
   try {
@@ -122,36 +109,43 @@ async function readState(kv, code, now) {
   }
 }
 
-export async function onRequest(context) {
-  const code = cleanCode(context.params && context.params.code);
-  if (!code) return json({ error: "Code invalide." }, 400);
-
-  const kv = context.env && context.env[KV_BINDING];
-  if (!kv) {
-    return json({ error: "La synchro n’est pas configurée sur ce déploiement (KV manquant)." }, 503);
-  }
-
-  const now = Date.now();
-
-  if (context.request.method === "GET") {
-    const state = await readState(kv, code, now);
-    return json({ ok: true, state });
-  }
-
-  if (context.request.method === "PUT" || context.request.method === "POST") {
-    let body;
-    try {
-      body = await context.request.json();
-    } catch (error) {
-      return json({ error: "Requête invalide." }, 400);
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const match = url.pathname.match(/^\/api\/sync\/([^/]+)\/?$/);
+    if (!match) {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return json({ error: "Route inconnue." }, 404);
+      }
+      return env.ASSETS.fetch(request);
     }
 
-    const local = sanitizeState(body && body.state, now);
-    const remote = await readState(kv, code, now);
-    const merged = mergeStates(local, remote, now);
-    await kv.put(`room:${code}`, JSON.stringify(merged));
-    return json({ ok: true, state: merged });
-  }
+    const code = cleanCode(decodeURIComponent(match[1]));
+    if (!code) return json({ error: "Code invalide." }, 400);
+    if (!env[KV_BINDING]) {
+      return json({ error: "La synchro n’est pas configurée sur ce déploiement (KV manquant)." }, 503);
+    }
 
-  return json({ error: "Méthode non autorisée." }, 405);
-}
+    const now = Date.now();
+    const remote = await readState(env, code, now);
+
+    if (request.method === "GET") {
+      return json({ ok: true, state: remote || sanitizeState(null, now) });
+    }
+
+    if (request.method === "PUT" || request.method === "POST") {
+      let body;
+      try {
+        body = await request.json();
+      } catch (error) {
+        return json({ error: "Requête invalide." }, 400);
+      }
+      const local = sanitizeState(body && body.state, now);
+      const merged = mergeStates(local, remote || sanitizeState(null, now), now);
+      await env[KV_BINDING].put(`room:${code}`, JSON.stringify(merged));
+      return json({ ok: true, state: merged });
+    }
+
+    return json({ error: "Méthode non autorisée." }, 405);
+  }
+};

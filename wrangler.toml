@@ -1,0 +1,11 @@
+name = "list_couple"
+main = "worker.js"
+compatibility_date = "2026-12-20"
+
+[assets]
+directory = "public"
+run_worker_first = ["/api/*"]
+
+[[kv_namespaces]]
+binding = "PETITS_PAS_SYNC"
+id = "REMPLACE_PAR_TON_ID_KV"
